@@ -1,0 +1,63 @@
+# Import necessary modules
+from machine import Pin, time_pulse_us, I2C, PWM
+from time import sleep, sleep_us
+import neopixel
+from ssd1306 import SSD1306_I2C
+from parking_system import lights, beep
+
+# Configure Ultrasonic Sensor Pins
+TRIG = Pin(4, Pin.OUT)
+ECHO = Pin(5, Pin.IN)
+
+# Initialize NeoPixel LED
+TOTAL_LEDS = 12
+np = neopixel.NeoPixel(Pin(3), TOTAL_LEDS)
+
+# Configure Buzzer (PWM Setup)
+BUZZER = PWM(Pin(15))
+BUZZER.freq(1000)
+BUZZER.duty_u16(0)
+
+# Initialize I2C Communication and OLED Display
+i2c = I2C(0, scl=Pin(1), sda=Pin(0), freq=400000)
+oled = SSD1306_I2C(128, 64, i2c)
+
+# Define Distance Measurement Function
+def measure():
+    TRIG.low()
+    sleep_us(2)
+    TRIG.high()
+    sleep_us(10)
+    TRIG.low()
+
+    time_taken = time_pulse_us(ECHO, 1, 30000)
+
+    distance = (time_taken * 0.0343) / 2
+    return distance
+
+
+# Define OLED Display Function
+def show(distance):
+
+    oled.fill(0)
+    oled.text("Parking Sensor", 15, 5)
+
+    if distance is None:
+        oled.text("Distance: -- cm", 15, 30)
+    else:
+        oled.text("Distance:", 15, 30)
+        oled.text(str(int(distance)) + " cm", 85, 30)
+
+    oled.show()
+
+# Main Loop 
+while True:
+
+    distance = measure()     
+    show(distance)           
+    lights(np, TOTAL_LEDS, distance)  
+    beep(BUZZER, distance)    
+
+    sleep(0.1)
+
+
